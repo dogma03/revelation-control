@@ -1,10 +1,12 @@
 """Offline tests. Even the simulated --execute path has no real gh, push or sleep."""
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
 import runpy
 import subprocess
+import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -23,6 +25,30 @@ class Publish(unittest.TestCase):
             subprocess.run(["git", "init", "-q", "-b", "main", folder], check=True)
         self.args = SimpleNamespace(public=True, owner="example", execute=False, missing_only=False,
                                     interval=90, batch=None)
+
+    def test_single_module_archive_includes_only_required_repositories(self):
+        pack = tools["pack"]
+        root = self.repos[0].parent
+        items = []
+        for repo in self.repos:
+            name = repo.name.removeprefix("revelation-")
+            items.append(dict(id=name, requires=[] if name == "core" else ["core"]))
+            tools["git"](repo, "-c", "user.email=local@example.invalid", "-c", "user.name=Test",
+                         "commit", "--allow-empty", "-qm", "fixture")
+        (root / "catalog.json").write_text(json.dumps(dict(modules=items)))
+        with patch.dict(pack.__globals__, ROOT=root), contextlib.redirect_stdout(io.StringIO()):
+            pack(self.repos, "bar")
+        with tarfile.open(root / "target/revelation-bar-local.tar.gz", "r:gz") as archive:
+            archive.extractall(root, filter="data")
+        result = root / "revelation-bar-local"
+        self.assertEqual({path.stem for path in (result / "bundles").glob("*")},
+                         {"revelation-core", "revelation-bar"})
+        restored = subprocess.check_output([result / "restore.sh"], cwd=root,
+                                           env=dict(os.environ, GIT_ALLOW_PROTOCOL="file"), text=True)
+        self.assertEqual(restored.strip(), "./revelation-bar/install.sh --offline")
+        self.assertTrue((result / "revelation-bar/.git").exists())
+        self.assertFalse((result / "revelation-widgets").exists())
+        self.assertFalse((result / "revelation-control").exists())
 
     def test_origin_and_tracking_revision(self):
         folder = self.repos[0]

@@ -90,6 +90,19 @@ python3 -IB tools/repos.py test
 
 ## Перенос без GitHub
 
+Для переноса одного компонента и его зависимостей используй `pack --module`. В архиве бара будут только `core`, `services` и `bar`.
+
+```bash
+python3 -IB tools/repos.py pack --module bar
+tar -xzf target/revelation-bar-local.tar.gz -C /путь/к/пустой/папке
+cd /путь/к/пустой/папке/revelation-bar-local
+./restore.sh
+./revelation-bar/install.sh --offline
+~/.local/bin/revelation start
+```
+
+Для переноса всех репозиториев
+
 ```bash
 python3 -IB tools/repos.py pack
 ```

@@ -15,6 +15,8 @@ cd revelation-bar
 
 В этом режиме рядом нужны `revelation-core` и `revelation-services`. В чистый профиль попадут только они и бар. Если модули уже установлены, их набор сохранится. Просмотр плана доступен через `./install.sh --offline --plan`. В существующем модульном профиле команда `revelation set bar` **уберёт остальные функции**. Перед ней посмотри `revelation set --plan bar`.
 
+Для передачи на другой компьютер можно собрать архив `python3 -IB tools/repos.py pack --module bar` из `revelation-control`. Файл `target/revelation-bar-local.tar.gz` содержит бар, его две зависимости и `restore.sh`. Пример есть в [HANDOFF.md](HANDOFF.md#перенос-без-github).
+
 После публикации всех зависимостей на GitHub можно клонировать только нужный модуль.
 
 ```bash

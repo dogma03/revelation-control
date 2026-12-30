@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Maintain independent local checkouts. Publishing is opt-in and never forced."""
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -152,14 +153,23 @@ def publish(repos, args):
         created = True
 
 
-def pack(repos):
+def pack(repos, module=None):
     # Git bundles carry the selected history without .git/config, credentials,
     # installed desktops, caches, user preferences or the original monorepo.
+    name = "revelation-local"
+    if module:
+        manifest = json.loads((ROOT / "catalog.json").read_text())
+        items = {row["id"]: row for row in manifest["modules"]}
+        required = {"revelation-" + key for key in release.resolve([module], items)}
+        repos = [repo for repo in repos if repo.name in required]
+        if {repo.name for repo in repos} != required:
+            raise ValueError("Missing dependencies for " + module)
+        name = "revelation-" + module + "-local"
     target = ROOT / "target"
     target.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target) as tmp:
         work = Path(tmp)
-        source = work / "revelation-local"
+        source = work / name
         bundles = source / "bundles"
         bundles.mkdir(parents=True)
         revisions = {}
@@ -168,6 +178,9 @@ def pack(repos):
             revisions[repo.name] = git(repo, "rev-parse", "main")
         (source / "revisions").write_text("".join(f"{name} {rev}\n" for name, rev in revisions.items()))
         restore = source / "restore.sh"
+        hint = (f'echo "./revelation-{module}/install.sh --offline"\n' if module else
+                'echo "Control: ./revelation-control/install.sh"\n'
+                'echo "Bar: ./revelation-bar/install.sh --offline"\n')
         restore.write_text(
             '#!/bin/sh\nset -eu\ncd "$(dirname "$(realpath "$0")")"\n'
             'while read -r name revision; do\n'
@@ -180,11 +193,9 @@ def pack(repos):
             '    git clone --quiet --branch main "bundles/$name.bundle" "$name" </dev/null\n'
             '    [ "$(git -C "$name" rev-parse HEAD)" = "$revision" ]\n'
             '    git -C "$name" remote remove origin\n'
-            'done < revisions\n'
-            'echo "Control: ./revelation-control/install.sh"\n'
-            'echo "Bar: ./revelation-bar/install.sh --offline"\n')
+            'done < revisions\n' + hint)
         restore.chmod(0o755)
-        (source / "README.md").write_text("""# Revelation
+        guide = """# Revelation
 
 В этой папке восстанови локальные репозитории с помощью `./restore.sh`.
 Проверь выпуск командой `python3 -IB revelation-control/tools/repos.py check`.
@@ -206,8 +217,26 @@ cd revelation-control
 ```
 
 Инструкции находятся в revelation-control/README.md и HANDOFF.md.
-""")
-        output = target / "revelation-local.tar.gz"
+"""
+        if module:
+            config = "common" if module == "core" else module
+            guide = f"""# Revelation · {module}
+
+Архив содержит выбранный модуль и его зависимости. Нужны Git, Python 3.12+
+и системные пакеты, перечисленные в README модулей.
+
+```bash
+./restore.sh
+./revelation-{module}/install.sh --offline --plan
+./revelation-{module}/install.sh --offline
+~/.local/bin/revelation start
+~/.local/bin/revelation config edit {config}
+```
+
+Подробности смотри в revelation-{module}/README.md.
+"""
+        (source / "README.md").write_text(guide)
+        output = target / (source.name + ".tar.gz")
 
         def portable(info):
             info.uid = info.gid = 0
@@ -224,7 +253,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("check")
-    sub.add_parser("pack")
+    archive = sub.add_parser("pack")
+    archive.add_argument("--module", choices=release.ORDER, help="Include only this module and its dependencies")
     sub.add_parser("test")
     record = sub.add_parser("commit")
     record.add_argument("-m", "--message", required=True)
@@ -248,7 +278,7 @@ def main():
         if args.action == "publish":
             publish(repos, args)
         if args.action == "pack":
-            pack(repos)
+            pack(repos, args.module)
 
 
 if __name__ == "__main__":
