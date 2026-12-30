@@ -18,6 +18,8 @@
                 if (!inventory.ready) return
                 if (step < pages.length) {
                     check(inventory.legacy && inventory.chosen.length === 11, "legacy mode")
+                    if (pages[step - 1] === "openrgb") check(!!find("jump-borders") && !!find("paletteInput"), "appearance options")
+                    if (pages[step - 1] === "tools") check(!!find("jump-screenshot") && !!find("jump-typing"), "optional tools")
                     const key = pages[step++]
                     win.goTo(key)
                     check(win.page === Settings.find(key)[1], "editor " + key)

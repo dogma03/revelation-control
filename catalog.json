@@ -49,7 +49,7 @@
       ],
       "copies": {},
       "packages": [],
-      "revision": "5a4aed747ab905e272c1063b4a5871d0532323f3"
+      "revision": "885c2dd2e9792ccafb2d9ce1a136f3478375a7b5"
     },
     {
       "api": 1,
@@ -241,7 +241,7 @@
         "tesseract-data-rus",
         "zbar"
       ],
-      "revision": "19a37d31a1301127b9cbff7f76be2704f9af67bc"
+      "revision": "629c0d77ddda2c50b206dd4b10d694dab717c304"
     },
     {
       "api": 1,
@@ -333,7 +333,7 @@
         "iputils",
         "cava"
       ],
-      "revision": "06942e983ad394318dc9374050ad1d23b6855cd8"
+      "revision": "3c1a38021c9af5aad2fbf92c4a9971456c7b5694"
     },
     {
       "api": 1,
@@ -362,7 +362,7 @@
       "packages": [
         "quickshell"
       ],
-      "revision": "34095cee422240337aa639da1c4e03ea634985d5"
+      "revision": "96c2d6acde156488eb837388755da5098926cd61"
     }
   ]
 }

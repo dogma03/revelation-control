@@ -59,6 +59,27 @@
                     break
                 case 8:
                     check(find("applyModules").text === "Apply", "translated controls")
+                    win.goTo("appearance")
+                    break
+                case 9:
+                    check(!!find("jump-motion") && !find("jump-borders"), "only bar animation settings")
+                    check(!find("jump-wallpaper") && !find("paletteInput"), "no wallpaper editor")
+                    win.goTo("wallpaper")
+                    break
+                case 10:
+                    check(win.page === 10 && inventory.highlight === "wallpapers", "wallpaper link")
+                    win.goTo("tools")
+                    break
+                case 11:
+                    check(!!find("jump-presentation") && !find("jump-screenshot") && !find("jump-typing"), "services only")
+                    win.goTo("ascii")
+                    break
+                case 12:
+                    check(!!find("asciiLowBattery") && !find("asciiVolume") && !find("asciiMusic"), "ASCII filters")
+                    win.goTo("screenshot")
+                    break
+                case 13:
+                    check(win.page === 10 && inventory.highlight === "tools", "tools link")
                     console.log("Module GUI ready")
                     Qt.quit()
                 }

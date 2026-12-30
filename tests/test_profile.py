@@ -189,8 +189,12 @@ class Combinations(unittest.TestCase):
                 with patch.object(profile, "PROFILE", self.full):
                     profile.assemble(Path(out), ITEMS, self.state, changes, None)
                 options = dict(privacyIndicator=False, asciiBoot=False, autoPresentation=False,
-                               preventIdle=case == "services", inbox=1, cpu=2, uptime=1)
+                               preventIdle=case == "services", pauseCovered=case == "widgets",
+                               inbox=1, cpu=2, uptime=1)
                 env, entry = scene.stage(Path(home), Path(out), options)
-                check = (ROOT / "tests/check-profile.qml").read_text()
+                if case == "widgets":
+                    env.pop("MANGO_INSTANCE_SIGNATURE")
+                test = "check-coverage.qml" if case == "widgets" else "check-profile.qml"
+                check = (ROOT / "tests" / test).read_text()
                 entry.write_text(entry.read_text().rsplit("}", 1)[0] + check + "}\n")
                 self.assertIn("Profile ready", scene.run_scene(env, entry))

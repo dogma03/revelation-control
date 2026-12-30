@@ -17,6 +17,8 @@ QtObject {
     readonly property bool busy: operation !== ""
     readonly property bool ready: !!state
     readonly property bool legacy: state?.kind === "legacy"
+    readonly property bool hasMotion: has("bar") || has("launcher") || has("panels")
+    readonly property bool hasWallpaperEffects: has("wallpapers") && has("widgets")
     readonly property var catalog: state?.modules || []
     readonly property var cards: catalog.filter(m => !["core","services"].includes(m.id))
     readonly property var installed: catalog.filter(m => m.installed).map(m => m.id)

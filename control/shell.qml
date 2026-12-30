@@ -107,8 +107,10 @@ ShellRoot {
             const topic = Settings.find(key)
             if (!topic) return
             if (!inventory.ready && key !== "modules") { inventory.pendingSection = key; return }
-            const needs = ({panels:"panels",motion:"panels",bar:"bar",mouse:"bar",mousebattery:"bar",
+            const needs = ({panels:"panels",motion:inventory.hasMotion ? "" : "panels",
+                bar:"bar",mouse:"bar",mousebattery:"bar",privacy:"bar",
                 openrgb:"lighting",captions:"captions",rules:"tools",typing:"tools",borders:"tools",
+                interaction:inventory.has("wallpapers") ? "widgets" : "wallpapers",
                 wallpaper:"wallpapers",palettes:"wallpapers",workspace:"tools",terminal:"tools",
                 screenshot:"tools",scrollshot:"tools",photo:"lock",lid:"lock"})[key]
                 || (topic[1] === 0 ? "widgets" : "")

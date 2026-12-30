@@ -233,18 +233,20 @@ QtObject {
     // A single change notification for the active render, including backup restores.
     readonly property string asciiWallpaperMode: asciiWallpaper
         ? asciiWallpaperStyle + "/" + asciiWallpaperSize : "plain"
-    readonly property bool activeWallpaper: asciiEnabled && asciiWallpaper && !savingPower && !minimalBar
+    readonly property bool activeWallpaper: Parts.has("widgets") && Parts.has("wallpapers")
+        && asciiEnabled && asciiWallpaper && !savingPower && !minimalBar
         && !presenting && !sessionLocked
     readonly property bool asciiRepel: activeWallpaper && asciiSelected("asciiRepel")
     readonly property bool asciiMusic: activeWallpaper && asciiSelected("asciiMusic")
     readonly property bool asciiClock: activeWallpaper && asciiSelected("asciiClock")
+    readonly property bool watchWidgetCoverage: pauseCovered || asciiMusic || asciiClock
     property var coveredWallpapers: []
     function wallpaperVisible(output) {
         return !coveredOutputs.includes(output) && !coveredWallpapers.includes(output)
     }
     readonly property bool asciiTransition: ascii("asciiTransition") && !savingPower && !presenting
     readonly property bool rotateWallpaper: !maximumSaving && values.rotateWallpaper === true
-    readonly property bool autoHideBar: values.autoHideBar === true
+    readonly property bool autoHideBar: Parts.has("bar") && values.autoHideBar === true
     readonly property bool minimalBar: values.minimalBar === true
     readonly property string language: values.language === "en" ? "en" : "ru"
     readonly property var locale: Qt.locale(language === "en" ? "en_US" : "ru_RU")

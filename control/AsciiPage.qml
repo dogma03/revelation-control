@@ -7,6 +7,18 @@ import "." as Revelation
 
 SettingsPage {
     id: page
+    readonly property var modules: theme.modules
+    function supported(option) {
+        switch (option) {
+        case "asciiVolume": case "asciiBrightness": case "asciiBoot": return modules.has("osd")
+        case "asciiNotifications": return modules.has("notifications")
+        case "asciiLauncher": return modules.has("launcher")
+        case "asciiPower": return modules.has("panels")
+        case "asciiArtwork": case "asciiWebCovers": return modules.has("bar") || modules.has("widgets")
+        case "asciiLowBattery": return modules.has("bar")
+        default: return true
+        }
+    }
 
     component Label: PageLabel { theme: page.theme }
     component Action: PageAction { theme: page.theme }
@@ -52,6 +64,7 @@ SettingsPage {
             ]
             SettingCheck {
                 required property var modelData
+                visible: page.supported(modelData[0])
                 objectName: modelData[0]
                 text: modelData[1]
                 checked: WidgetPrefs.asciiSelected(modelData[0])
@@ -59,9 +72,14 @@ SettingsPage {
             }
         }
     }
-    Section { objectName: "jump-interaction"; text: WidgetPrefs.label("Обои и заставка","Wallpaper and screensaver") }
+    Section {
+        visible: page.modules.hasWallpaperEffects || page.modules.has("lock")
+        objectName: "jump-interaction"
+        text: WidgetPrefs.label("Обои и заставка","Wallpaper and screensaver")
+    }
     SettingCheck {
         objectName: "asciiMusic"
+        visible: page.modules.hasWallpaperEffects
         text: WidgetPrefs.label("Изменять яркость и плотность символов в такт музыке", "Pulse glyph brightness and density with music")
         enabled: WidgetPrefs.asciiEnabled
         checked: WidgetPrefs.asciiSelected("asciiMusic")
@@ -69,18 +87,20 @@ SettingsPage {
     }
     SettingCheck {
         objectName: "asciiClock"
+        visible: page.modules.hasWallpaperEffects
         text: WidgetPrefs.label("Часы из символов в центре обоев", "Clock formed by wallpaper glyphs")
         enabled: WidgetPrefs.asciiEnabled
         checked: WidgetPrefs.asciiSelected("asciiClock")
         onClicked: WidgetPrefs.save("asciiClock",checked)
     }
     Action {
-        visible: !WidgetPrefs.asciiWallpaper
+        visible: page.modules.hasWallpaperEffects && !WidgetPrefs.asciiWallpaper
         text: WidgetPrefs.label("Перейти к настройкам ASCII-обоев", "Open ASCII wallpaper settings")
         onClicked: page.theme.goTo("wallpaper")
     }
     SettingCheck {
         objectName: "asciiRepel"
+        visible: page.modules.hasWallpaperEffects
         text: WidgetPrefs.label("Раздвигать символы вокруг курсора", "Displace glyphs around the pointer")
         enabled: WidgetPrefs.asciiEnabled
         checked: WidgetPrefs.asciiSelected("asciiRepel")
@@ -88,20 +108,23 @@ SettingsPage {
     }
     SettingCheck {
         objectName: "asciiTransition"
+        visible: page.modules.has("lock")
         text: WidgetPrefs.label("Переход от обоев к заставке", "Transition from wallpaper to screensaver")
         enabled: WidgetPrefs.asciiEnabled
         checked: WidgetPrefs.asciiSelected("asciiTransition")
         onClicked: WidgetPrefs.save("asciiTransition",checked)
     }
     Hint {
+        visible: page.modules.hasWallpaperEffects
         text: WidgetPrefs.label(
             "Для музыки, часов и реакции на курсор включи ASCII-обои в «Оформлении». Звук анализирует CAVA. В минимализме, при энергосбережении и трансляции эти эффекты на паузе. Переход работает с любыми обоями.",
             "Music, clock and pointer effects require ASCII wallpaper under Appearance. CAVA analyzes audio. The effects pause in minimal mode, power saving or screen sharing. The transition works with any wallpaper.")
     }
     Revelation.ArtSettings { id: artSettings; theme: page.theme; Layout.fillWidth: true }
-    Section { text: WidgetPrefs.label("Запуск оболочки","Shell startup") }
+    Section { visible: page.modules.has("osd"); text: WidgetPrefs.label("Запуск оболочки","Shell startup") }
     SettingCheck {
         objectName: "systemScan"
+        visible: page.modules.has("osd")
         enabled: WidgetPrefs.ascii("asciiBoot")
         checked: WidgetPrefs.values.systemScan === true
         text: WidgetPrefs.label("Расширенный скан системы на заставке при входе", "Extended system scan on the startup screen")
@@ -109,6 +132,7 @@ SettingsPage {
     }
     Flow {
         Layout.fillWidth: true
+        visible: page.modules.has("osd")
         spacing: 6
         Action {
             text: WidgetPrefs.label("Показать заставку", "Preview startup")
@@ -136,7 +160,7 @@ SettingsPage {
                 id: brightnessKeys
                 property string mode: "status"
                 command: ["python3", Quickshell.shellPath("brightness-keys.py"), "status"]
-                running: true
+                running: page.modules.has("osd")
                 stdout: StdioCollector {
                     onStreamFinished: {
                         const result = JSON.parse(text || "{}")
