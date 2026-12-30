@@ -2,7 +2,6 @@
 """Maintain independent local checkouts. Publishing is opt-in and never forced."""
 import argparse
 import json
-import os
 from pathlib import Path
 import re
 import shlex
@@ -10,10 +9,11 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import time
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import catalog as release
+import github_api
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOS = ["core", "services"] + [k for k in release.ORDER if k not in ("core", "services")] + [
@@ -81,76 +81,103 @@ def test(repos):
             call("/usr/lib/qt6/bin/qmltestrunner", "-input", "tests", "-platform", "offscreen", cwd=repo)
 
 
-def publication(repos, owner, visibility, *, missing_only=False, batch=None):
+class Step(NamedTuple):
+    name: str
+    repo: Path
+    revision: str
+    create: bool
+
+
+def origin(repo, name):
+    if "origin" not in git(repo, "remote").splitlines():
+        return False
+    accepted = {f"{prefix}{name}{suffix}" for prefix in ("https://github.com/", "git@github.com:")
+                for suffix in (".git", "")}
+    urls = git(repo, "remote", "get-url", "--push", "--all", "origin").splitlines()
+    if len(urls) != 1 or urls[0] not in accepted:
+        raise ValueError(f"Unexpected remote for {repo.name}")
+    return True
+
+
+def publication(repos, owner, *, missing_only=False, batch=None):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]{0,38}", owner):
         raise ValueError("Invalid GitHub owner")
     plan, created = [], 0
     for repo in repos:
         name = f"{owner}/{repo.name}"
-        if "origin" in git(repo, "remote").splitlines():
-            urls = git(repo, "remote", "get-url", "--push", "--all", "origin").splitlines()
-            accepted = [f"{prefix}{name}{suffix}" for prefix in ("https://github.com/", "git@github.com:")
-                        for suffix in (".git", "")]
-            if len(urls) != 1 or urls[0] not in accepted:
-                raise ValueError(f"Unexpected remote for {repo.name}")
-            tracking = git(repo, "for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main")
-            if missing_only or tracking == git(repo, "rev-parse", "main"):
-                continue
-            plan.append((name, ["git", "-C", str(repo), "push", "--set-upstream", "origin", "main"]))
-        else:
-            if batch is not None and created >= batch:
-                print("Batch complete. Rerun the command for the remaining projects.")
-                break
+        revision = git(repo, "rev-parse", "main")
+        create = not origin(repo, name)
+        if create:
             created += 1
-            plan.append((name, ["gh", "repo", "create", name, "--" + visibility,
-                                "--source", str(repo), "--remote", "origin", "--push"]))
+        else:
+            tracking = git(repo, "for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main")
+            if missing_only or tracking == revision:
+                continue
+        plan.append(Step(name, repo, revision, create))
+        if batch is not None and created >= batch:
+            break
     return plan
+
+
+def verify_step(step, *, needs_origin):
+    if (git(step.repo, "status", "--porcelain") or git(step.repo, "branch", "--show-current") != "main"
+            or git(step.repo, "rev-parse", "main") != step.revision
+            or origin(step.repo, step.name) != needs_origin):
+        raise ValueError(f"Изменился репозиторий {step.name}. Сверь план публикации заново.")
 
 
 def publish(repos, args):
     visibility = "public" if args.public else "private"
     if args.interval < 1 or (args.batch is not None and args.batch < 1):
         raise ValueError("--interval and --batch must be positive integers")
-    plan = publication(repos, args.owner, visibility, missing_only=args.missing_only, batch=args.batch)
+    plan = publication(repos, args.owner, missing_only=args.missing_only, batch=args.batch)
     if not plan:
-        print("No pending projects for the selected options (local Git state).")
+        print("По локальным данным все выбранные проекты уже опубликованы.")
         return
+    git_dir = Path(git(ROOT, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    state = git_dir / "revelation-publish" / f"github.com-{args.owner.lower()}.json"
+    creates = sum(step.create for step in plan)
+    print(f"Новых репозиториев — {creates}, обновлений — {len(plan) - creates}.", flush=True)
     if not args.execute:
-        for _, cmd in plan:
-            print(shlex.join(cmd))
-        print("Preview only. Add --execute to publish.")
+        for step in plan:
+            action = f"create {visibility} + push" if step.create else "push"
+            print(f"{action:<22} {step.name} main {step.revision[:9]}")
+        pause = github_api.GitHub(state).pause()
+        if pause:
+            print(pause)
+        print("Локальный план. Запросы на GitHub не отправлялись.")
+        print("Для публикации выполни из revelation-control")
+        command = ["python3", "-IB", "tools/repos.py", "publish", "--owner", args.owner, "--" + visibility]
+        if args.missing_only:
+            command.append("--missing-only")
+        if args.batch is not None:
+            command.extend(["--batch", str(args.batch)])
+        if args.interval != 90:
+            command.extend(["--interval", str(args.interval)])
+        print(shlex.join(command + ["--execute"]))
         return
-    print(f"Interval between repository creations: {args.interval} s", flush=True)
-    os.environ["GH_HOST"] = "github.com"
-    auth = subprocess.run(["gh", "auth", "status", "--hostname", "github.com", "--active"],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if auth.returncode:
-        raise ValueError("Check GitHub CLI authentication with gh auth status --hostname github.com")
-    created = False
-    for name, cmd in plan:
-        if cmd[0] == "git":
-            live = subprocess.check_output(
-                ["gh", "repo", "view", "github.com/" + name, "--json", "visibility", "--jq", ".visibility"],
-                text=True).strip()
-            if live.lower() != visibility:
-                raise ValueError(f"Different visibility on {name}")
-            call(*cmd, display=True)
-            continue
-        if created:
-            print(f"Waiting {args.interval} s before creating {name}…", flush=True)
-            time.sleep(args.interval)
-        print(shlex.join(cmd), flush=True)
-        result = subprocess.run(cmd, stderr=subprocess.PIPE, text=True)
-        if result.stderr:
-            print(result.stderr.rstrip(), file=sys.stderr)
-        if result.returncode:
-            if "secondary rate limit" in result.stderr.lower() or "http 429" in result.stderr.lower():
-                raise ValueError(
-                    f"GitHub временно ограничил запросы на {name}. Публикация остановлена. "
-                    "Подожди срок Retry-After или сброс лимита. Если срок не указан, подожди хотя бы минуту, "
-                    "при повторе увеличь паузу. Повтори ту же команду для продолжения.")
-            raise ValueError(f"Could not create or push {name}. Check the local origin before resuming.")
-        created = True
+    with github_api.exclusive(state.parent / "publish.lock"):
+        github = github_api.GitHub(state)
+        pause = github.pause()
+        if pause:
+            raise ValueError("Пауза после ограничения GitHub. Запросы не отправлены. " + pause)
+        if creates:
+            print(f"Интервал между созданиями репозиториев {args.interval} с.", flush=True)
+        for step in plan:
+            if step.create:
+                github.pace(args.interval)
+                verify_step(step, needs_origin=False)
+                url = github_api.git_url(step.name)
+                print(f"Создание {step.name} ({visibility})", flush=True)
+                github.create(step.name, visibility)
+                call("git", "-C", step.repo, "remote", "add", "origin", url)
+            else:
+                github_api.verify_repository(github.api("repos/" + step.name), step.name, visibility)
+            verify_step(step, needs_origin=True)
+            call("git", "-C", step.repo, "push", "--set-upstream", "origin", "main", display=True)
+    print(f"Готово. Опубликовано репозиториев в этом запуске — {len(plan)}.")
+    if args.batch or args.missing_only:
+        print("Для проверки оставшихся проектов повтори просмотр плана без --execute, --batch и --missing-only.")
 
 
 def pack(repos, module=None):
