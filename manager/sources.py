@@ -8,7 +8,7 @@ import tarfile
 import tempfile
 
 from .catalog import REVISION, validate
-from .common import CACHE, ROOT, SOURCE, read, run, tr
+from .common import CACHE, ROOT, SOURCE, STANDALONE, read, run, tr
 
 # Only release pins in catalog.json can be downloaded over the network.
 REMOTE = re.compile(r"https://github\.com/[a-zA-Z0-9][a-zA-Z0-9-]{0,38}")
@@ -37,9 +37,19 @@ def selected(override=None):
         return normalize(explicit)
     if SOURCE.is_file():
         return read(SOURCE)["source"]
+    if STANDALONE.is_file():
+        return read(STANDALONE)["default"]
     if (ROOT / ".git").exists() and (ROOT.parent / "revelation-core/.git").exists():
         return str(ROOT.parent)
     return ""
+
+
+def locations(override=None):
+    """A standalone installation may combine a local module and pinned dependencies."""
+    if not (override or os.getenv("REVELATION_SOURCE") or SOURCE.is_file()) and STANDALONE.is_file():
+        return {key: (path if REMOTE.fullmatch(path) else Path(path))
+                for key, path in read(STANDALONE)["repositories"].items()}
+    return selected(override)
 
 
 def repository(source, row, work):
@@ -47,7 +57,7 @@ def repository(source, row, work):
     if not source:
         raise ValueError(tr("Укажи источник модулей через revelation source.",
                             "Set the modules location with revelation source."))
-    if REMOTE.fullmatch(source):
+    if isinstance(source, str) and REMOTE.fullmatch(source):
         repo = work / "repo"
         pin = row["revision"]
         run("git", "init", "--bare", "--quiet", repo)
@@ -56,13 +66,22 @@ def repository(source, row, work):
         if run("git", "rev-parse", "FETCH_HEAD", cwd=repo) != pin:
             raise ValueError(f"{key} / revision mismatch")
         return repo, pin
-    repo = Path(source) / f"revelation-{key}"
+    repo = source if isinstance(source, Path) else Path(source) / f"revelation-{key}"
     if not (repo / ".git").exists() or Path(run("git", "rev-parse", "--show-toplevel", cwd=repo)).resolve() != repo.resolve():
         raise ValueError(tr("Нет локального репозитория", "Missing local repository") + f" {repo}")
     pin = run("git", "rev-parse", "--verify", "HEAD", cwd=repo)
     if not REVISION.fullmatch(pin):
         raise ValueError(f"{key} / invalid revision")
     return repo, pin
+
+
+def describe(repo, key):
+    """Read the same committed tree that will be installed, even with a dirty checkout."""
+    repo, pin = repository(Path(repo).resolve(), {"id": key}, None)
+    import json
+    row = json.loads(run("git", "show", f"{pin}:module.json", cwd=repo))
+    validate(key, row)
+    return dict(row, revision=pin)
 
 
 def unpack(repo, pin, work):
@@ -107,6 +126,6 @@ def module(source, row):
         for key in ("id", "api", "requires", "entry", "shared", "binaries", "copies"):
             if manifest[key] != row[key]:
                 raise ValueError(f"{row['id']} / {key} " +
-                                 tr("обнови каталог Control", "refresh the Control catalog"))
+                                 tr("повтори ./install.sh для обновления каталога", "rerun ./install.sh to refresh the catalog"))
         build(src, manifest)
         yield pin, src / "profile"

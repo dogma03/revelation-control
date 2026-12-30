@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from manager import catalog, profile, sources, store
-from manager.common import PARENT, PROFILE, SOURCE, atomic, locked, run, tr
+from manager import catalog, profile, settings, sources, store
+from manager.common import PARENT, PROFILE, ROOT, SOURCE, STANDALONE, atomic, locked, run, tr
 
 
 def status(items, current):
@@ -35,6 +35,12 @@ def start(current):
     if current["kind"] == "empty":
         raise ValueError(tr("Сначала выбери модули.", "Choose some modules first."))
     profile.verify(PROFILE, current)
+    if current.get("layout", 1) >= 2:
+        try:
+            settings.command("sync", [], current)
+        except (ValueError, OSError) as error:
+            print(tr("Оставляю предыдущие настройки.", "Keeping the last working settings."),
+                  error, file=sys.stderr)
     entry = PROFILE / "shell.qml"
     subprocess.run(["qs", "-p", entry, "kill"], timeout=10, stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -47,6 +53,12 @@ def execute(args):
         from manager.setup import install
         install(args.source)
         return None
+    if action == "config":
+        result = settings.command(args.operation, args.names, profile.inspect())
+        if args.json:
+            return result
+        settings.display(result)
+        return None
     items = catalog.load()
     if action == "source":
         value = sources.normalize(args.path)
@@ -58,6 +70,8 @@ def execute(args):
         current = profile.inspect()
         profile.verify(PROFILE, current)
         return status(items, current)
+    if action == "migrate" and STANDALONE.is_file() and not args.names:
+        raise ValueError(tr("Укажи модули для переноса.", "Name the modules to migrate."))
     if getattr(args, "plan", False):
         return profile.plan(items, profile.inspect(), action, args.names, empty=args.empty)
     with locked(PARENT / ".kiroshi-install.lock"):
@@ -71,19 +85,29 @@ def execute(args):
             start(current)
             return dict(started=True)
         if action == "rollback":
-            return status(items, store.rollback(current))
+            result = store.rollback(current)
+            settings.prepare(result)
+            return status(items, result)
         changes = profile.plan(items, current, action, args.names, empty=args.empty)
         if current["kind"] == "empty" and not changes["resolved"]:
             return status(items, current)
-        result = store.publish(items, current, changes, sources.selected(args.source))
+        result = store.publish(items, current, changes, sources.locations(args.source))
+        settings.prepare(result)
         return status(items, result)
 
 
 def main():
     parser = argparse.ArgumentParser(prog="revelation", description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for action in ("list", "status", "check", "install", "remove", "update", "set", "migrate",
-                   "rollback", "start", "stop", "source", "setup"):
+    config = actions.add_parser("config", help="Manage the per-module TOML files")
+    config.add_argument("--json", action="store_true")
+    config.add_argument("operation", choices=("path", "init", "edit", "check", "sync", "apply", "show"))
+    config.add_argument("names", nargs="*", metavar="MODULE")
+    commands = ["list", "status", "check", "install", "remove", "update", "set", "migrate",
+                "rollback", "start", "stop", "source"]
+    if (ROOT / "manager/setup.py").is_file():
+        commands.append("setup")
+    for action in commands:
         sub = actions.add_parser(action)
         sub.add_argument("--json", action="store_true")
         if action == "source":

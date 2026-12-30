@@ -26,7 +26,7 @@
       "packages": [
         "playerctl"
       ],
-      "revision": "f8c35b1656b5e7f252b01fed30aaff7ec6c57c18"
+      "revision": "321f504633e7d2d501b6c9d18e1c33cca2e24eab"
     },
     {
       "api": 1,
@@ -49,7 +49,7 @@
       ],
       "copies": {},
       "packages": [],
-      "revision": "885c2dd2e9792ccafb2d9ce1a136f3478375a7b5"
+      "revision": "673f286721a19005212ce0ba1ac5909f0315b83e"
     },
     {
       "api": 1,
@@ -75,7 +75,7 @@
         "slurp",
         "wl-clipboard"
       ],
-      "revision": "c3c6bb302951ad8f5b4af9a8717707d1603cf21d"
+      "revision": "e472ad6c5665cdf7229b1384492dab09e0c346f5"
     },
     {
       "api": 1,
@@ -105,7 +105,7 @@
         "wtype",
         "xdg-utils"
       ],
-      "revision": "8f7b98541f2a1b0bb1e0180936cff365a66bf34c"
+      "revision": "4888c506753781d5c42f34786e16636a4f699ca0"
     },
     {
       "api": 1,
@@ -128,7 +128,7 @@
       "packages": [
         "libnotify"
       ],
-      "revision": "d6c495a366789aaf081af507fa9f94a02449e964"
+      "revision": "d410a53c675ff2ad6a367007ac7778f1700ff990"
     },
     {
       "api": 1,
@@ -160,7 +160,7 @@
         "xorg-xrdb",
         "python-pip"
       ],
-      "revision": "afc848de2c919f07f5ff44767979b810c843324b"
+      "revision": "d1d70f83e1c6db3d12404f0963fc8f6ac568d2da"
     },
     {
       "api": 1,
@@ -185,7 +185,7 @@
         "grim",
         "python-pillow"
       ],
-      "revision": "bed62ae6cfdbccb79f6c1e212cbfa904fbccbf46"
+      "revision": "b974b83cff66a697ce3116599b7d2dca24344db4"
     },
     {
       "api": 1,
@@ -209,7 +209,7 @@
         "pipewire-audio",
         "uv"
       ],
-      "revision": "5723d4a3bbef861e1083cc1d358571cbe1f866d0"
+      "revision": "837e755d16ab0c22333ba8cfc78ef54d4b3b49c5"
     },
     {
       "api": 1,
@@ -241,7 +241,7 @@
         "tesseract-data-rus",
         "zbar"
       ],
-      "revision": "629c0d77ddda2c50b206dd4b10d694dab717c304"
+      "revision": "70cff9bab0a08203f2d539732c96723329ed95f5"
     },
     {
       "api": 1,
@@ -262,7 +262,7 @@
       "shared": [],
       "copies": {},
       "packages": [],
-      "revision": "cc673dddbf4c934faaac774887a61751365ca66e"
+      "revision": "5ecd0e5b213388f44435e8fc555b1af160dc963d"
     },
     {
       "api": 1,
@@ -293,7 +293,7 @@
         "hyprlock",
         "swayidle"
       ],
-      "revision": "056fdbb7063cbb9d1913ec2492d8086fe701bda8"
+      "revision": "e12bb22717833761f39c47feeb9d0e688244d58a"
     },
     {
       "api": 1,
@@ -333,7 +333,7 @@
         "iputils",
         "cava"
       ],
-      "revision": "3c1a38021c9af5aad2fbf92c4a9971456c7b5694"
+      "revision": "dfd9d31b9b7af8f37a5e00c251d00ca9fbc1a2a0"
     },
     {
       "api": 1,
@@ -360,9 +360,10 @@
       ],
       "copies": {},
       "packages": [
-        "quickshell"
+        "quickshell",
+        "xdg-utils"
       ],
-      "revision": "96c2d6acde156488eb837388755da5098926cd61"
+      "revision": "1fb23e705aaf22c2622296fdcafb04a28d593993"
     }
   ]
 }

@@ -29,7 +29,11 @@ class FirstInstall(Desktop):
         self.assertFalse((self.home / "unexpected").exists())
         self.assertEqual(self.command(self.bin / "revelation-control", "modules", "list", "--json"),
                          self.command(self.cli, "list", "--json"))
-        root = self.cli.resolve().parent
+        root = (self.bin / "revelation-control").resolve().parent
+        command = self.cli.resolve().parent
+        self.assertEqual(command.parent, self.home / "data/revelation/cli")
+        self.assertFalse((command / "control").exists())
+        self.assertFalse((command / "manager/setup.py").exists())
         self.assertTrue((root / "control/ModulesPage.qml").is_file())
         self.assertEqual([p.relative_to(root).as_posix() for p in root.rglob("shell.qml")],
                          ["control/shell.qml"])

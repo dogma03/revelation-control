@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import tempfile
 
+from . import catalog
+from .cli import BIN, LAUNCHER_LOCK, check_launcher, stage_cli
 from .common import DATA, HOME, ROOT, SOURCE, atomic, locked, tr
 from .sources import normalize
 
@@ -27,13 +29,14 @@ def install(source):
     binaries = HOME / ".local/bin"
     icons = DATA / "icons/hicolor/scalable/apps"
     desktop = DATA / "applications/kiroshi-control.desktop"
-    targets = {binaries / "revelation-control": ROOT / "revelation-control",
-               binaries / "revelation": ROOT / "revelation.py"}
+    targets = {binaries / "revelation-control": ROOT / "revelation-control"}
     alias = binaries / "kiroshi-control"
-    with locked(apps / ".lock"):
+    with locked(LAUNCHER_LOCK):
+        check_launcher()
         for name in targets:
             if (name.is_symlink() or name.exists()) and not (name.is_symlink() and name.resolve().is_relative_to(apps.resolve())):
                 raise ValueError(tr("Файл уже занят", "Launcher already exists") + f" {name}")
+        targets[BIN] = stage_cli(catalog.load())
         if (not alias.exists() and not alias.is_symlink()) or (alias.is_symlink() and alias.resolve().is_relative_to(apps.resolve())):
             targets[alias] = ROOT / "revelation-control"
         executable = str(binaries / "revelation-control")

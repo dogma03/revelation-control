@@ -23,7 +23,8 @@ CACHE = xdg("XDG_CACHE_HOME", ".cache") / "revelation"
 PARENT = CONFIG / "quickshell"
 PROFILE = PARENT / "kiroshi"
 VAULT = PARENT / ".revelation"
-SOURCE = DATA / "revelation/source.json"
+STANDALONE = ROOT / "standalone.json"
+SOURCE = DATA / "revelation" / ("cli-source.json" if STANDALONE.is_file() else "source.json")
 
 
 def tr(ru, en):

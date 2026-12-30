@@ -207,6 +207,10 @@ QtObject {
     function moduleAssigned(key) { return Parts.has("bar") && barSlots[key] < zoneStride * 3 }
     function showWhen(key, needed) { return conditional(key) ? needed : !minimalBar }
     property var values: ({})
+    function numberOption(key, low, high, fallback) {
+        const n = values[key]
+        return Number.isInteger(n) && n >= low && n <= high ? n : fallback
+    }
     readonly property bool asciiWallpaper: values.asciiWallpaper === true
     readonly property var wallpaperStyleOptions: [
         ["classic", label("Символы", "Text")],
@@ -297,11 +301,11 @@ QtObject {
         case "listening": return label("Субтитры включены · жду речь","Captions on · waiting for speech")
         case "stopping": return label("Останавливаю…","Stopping…")
         case "private": return label("Субтитры выключены в режиме демонстрации и при блокировке.","Captions are off during sharing and while locked.")
-        case "missing": return label("Сначала установи модели в Control.","Install the models in Control first.")
+        case "missing": return label("Сначала установи модели субтитров.","Install the caption models first.")
         case "pipewire": return label("Проверь PipeWire, pw-dump и pw-record.","Check PipeWire, pw-dump and pw-record.")
         case "gone": return label("Звуковой поток закрыт. Обнови список и выбери приложение заново.","Audio stream closed. Refresh and select the app again.")
         case "route": return label("Не удалось подключиться к выбранному потоку. Проверь WirePlumber.","Unable to connect to the selected stream. Check WirePlumber.")
-        case "models": return label("Не удалось загрузить модели. Переустанови их в Control.","Could not load the models. Reinstall them in Control.")
+        case "models": return label("Не удалось загрузить модели. Переустанови их.","Could not load the models. Reinstall them.")
         case "decode": return label("Ошибка распознавания или перевода. Запусти субтитры заново.","Speech recognition or translation failed. Restart captions.")
         case "invalid": return label("Выбери приложение и языки заново.","Select the app and languages again.")
         default: return ""

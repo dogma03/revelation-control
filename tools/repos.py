@@ -55,6 +55,8 @@ def commit(repos, message):
         # Commit the release pins last. The original monorepo is never selected.
         if repo == ROOT:
             call(sys.executable, "-B", ROOT / "tools/catalog.py")
+        else:
+            release.installer(repo)
         if git(repo, "status", "--porcelain"):
             call("git", "-C", repo, "add", "--all")
             call("git", "-C", repo, "diff", "--cached", "--check")
@@ -179,16 +181,26 @@ def pack(repos):
             '    [ "$(git -C "$name" rev-parse HEAD)" = "$revision" ]\n'
             '    git -C "$name" remote remove origin\n'
             'done < revisions\n'
-            'echo "./revelation-control/install.sh"\n')
+            'echo "Control: ./revelation-control/install.sh"\n'
+            'echo "Bar: ./revelation-bar/install.sh --offline"\n')
         restore.chmod(0o755)
         (source / "README.md").write_text("""# Revelation
 
-Выполни в этой папке
+В этой папке восстанови локальные репозитории с помощью `./restore.sh`.
+Проверь выпуск командой `python3 -IB revelation-control/tools/repos.py check`.
+
+Для отдельного бара без Control в чистом профиле
 
 ```bash
-./restore.sh
+./revelation-bar/install.sh --offline
+~/.local/bin/revelation start
+~/.local/bin/revelation config edit bar
+```
+
+Для установки графического приложения
+
+```bash
 cd revelation-control
-python3 -IB tools/repos.py check
 ./install.sh
 ~/.local/bin/revelation-control --section modules
 ```

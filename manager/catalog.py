@@ -63,7 +63,10 @@ def resolve(requested, catalog):
 
 
 def load():
-    raw = read(ROOT / "catalog.json")
+    return parse(read(ROOT / "catalog.json"))
+
+
+def parse(raw):
     catalog = {}
     for row in raw["modules"]:
         key = row["id"]

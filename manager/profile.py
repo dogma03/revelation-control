@@ -7,7 +7,7 @@ import uuid
 
 from . import sources
 from .catalog import ID, REVISION, feature_ids, resolve, safe_path
-from .common import ROOT, PROFILE, read, tr
+from .common import PROFILE, read, tr
 
 MARKER = ".revelation.json"
 
@@ -123,6 +123,10 @@ def plan(catalog, old, command, names, *, empty=False):
         raise ValueError(command)
     requested = list(dict.fromkeys(requested))
     resolved = resolve(requested, catalog)
+    # The first modular release copied shared QML from the GUI. Adopt all
+    # retained modules together, so ownership cannot be mixed on first update.
+    if existing and old.get("layout", 1) < 2:
+        refresh = [key for key in resolved if key in existing]
     return dict(requested=requested, resolved=resolved, refresh=refresh,
                 add=[k for k in resolved if k not in existing],
                 remove=[k for k in existing if k not in resolved],
@@ -164,18 +168,22 @@ class Composer:
                 files.append(path)
             if row["entry"] + ".qml" not in files:
                 raise ValueError(f"Missing entry for {key}")
-            return dict(revision=pin, files=files)
+            # An independent installer can reuse an existing module even if
+            # the original GUI or checkout was removed in the meantime.
+            return dict(revision=pin, files=files, manifest=dict(row, revision=pin))
 
     def finish(self, catalog, modules):
         ids = list(modules)
         if ids:
             for key in ids:
                 for name in catalog[key]["shared"]:
-                    self.put(name, ROOT / "control" / name, "control")
+                    if self.owners.get(name) != key:
+                        raise ValueError(tr("Обнови исходники модуля", "Update the module checkout") +
+                                         f" revelation-{key} / {name}")
             (self.folder / "ModuleSet.js").write_text(
                 "const ids = Object.freeze(" + json.dumps(ids) + ")\nfunction has(key) { return ids.includes(key) }\n")
             (self.folder / "ModuleSet.js").chmod(0o644)
-            self.owners["ModuleSet.js"] = "control"
+            self.owners["ModuleSet.js"] = "core"
             for key in ids:
                 for target, src in catalog[key]["copies"].items():
                     self.put(target, self.folder / safe_path(src), key)
@@ -210,9 +218,10 @@ def assemble(folder, catalog, old, changes, source):
     modules = {}
     for key in changes["resolved"]:
         prior = None if key in changes["refresh"] else old["modules"].get(key)
-        modules[key] = composer.import_module(catalog[key], prior, source)
+        location = source.get(key) if isinstance(source, dict) else source
+        modules[key] = composer.import_module(catalog[key], prior, location)
     composer.finish(catalog, modules)
-    state = dict(api=1, generation=uuid.uuid4().hex, requested=changes["requested"],
+    state = dict(api=1, layout=2, generation=uuid.uuid4().hex, requested=changes["requested"],
                  modules=modules, hashes=fingerprint(folder))
     validate_state(state)
     (folder / MARKER).write_text(json.dumps(state, indent=2, ensure_ascii=False)+"\n")
