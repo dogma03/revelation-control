@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+root=$(dirname "$(realpath "$0")")
+export KIROSHI_PROJECT="$root"
+case ${1:-} in
+    modules)
+        shift
+        exec python3 -IB "$root/revelation.py" "$@" ;;
+    install)
+        if [ -f "$root/Makefile" ]; then
+            shift
+            exec "$root/install.sh" "$@"
+        fi
+        shift
+        exec python3 -IB "$root/revelation.py" setup "$@" ;;
+esac
+if [ -x "$root/bin/kiroshi-control" ]; then
+    exec "$root/bin/kiroshi-control" "$@"
+fi
+cargo build --quiet --release --offline --locked --manifest-path "$root/Cargo.toml" --target-dir "$root/target" --bin kiroshi-control
+exec "$root/target/release/kiroshi-control" "$@"

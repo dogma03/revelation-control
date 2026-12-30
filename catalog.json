@@ -1,0 +1,368 @@
+{
+  "api": 1,
+  "modules": [
+    {
+      "api": 1,
+      "id": "bar",
+      "title": [
+        "Бар",
+        "Bar"
+      ],
+      "summary": [
+        "Панель со временем, тегами, треем и плеером на каждом экране.",
+        "Clock, tags, system tray and media controls on each display."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "BarModule",
+      "binaries": [
+        "kiroshi-tray-close"
+      ],
+      "shared": [
+        "MouseBatteryLabel.qml"
+      ],
+      "copies": {},
+      "packages": [
+        "playerctl"
+      ],
+      "revision": "f8c35b1656b5e7f252b01fed30aaff7ec6c57c18"
+    },
+    {
+      "api": 1,
+      "id": "widgets",
+      "title": [
+        "Виджеты",
+        "Desktop widgets"
+      ],
+      "summary": [
+        "Карточки, графики и ASCII на рабочем столе. Работают без бара.",
+        "Cards, charts and ASCII art on the desktop. Works without a bar."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "WidgetsModule",
+      "binaries": [],
+      "shared": [
+        "MachineMark.qml"
+      ],
+      "copies": {},
+      "packages": [],
+      "revision": "5a4aed747ab905e272c1063b4a5871d0532323f3"
+    },
+    {
+      "api": 1,
+      "id": "panels",
+      "title": [
+        "Выпадающие панели",
+        "Panels"
+      ],
+      "summary": [
+        "Календарь, питание, Wi-Fi, Bluetooth, микшер и системные показатели.",
+        "Calendar, power, Wi-Fi, Bluetooth, audio mixer and system data."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "PanelsModule",
+      "binaries": [],
+      "shared": [],
+      "copies": {},
+      "packages": [
+        "hyprlock",
+        "grim",
+        "slurp",
+        "wl-clipboard"
+      ],
+      "revision": "c3c6bb302951ad8f5b4af9a8717707d1603cf21d"
+    },
+    {
+      "api": 1,
+      "id": "launcher",
+      "title": [
+        "Запуск приложений",
+        "Launcher"
+      ],
+      "summary": [
+        "Поиск, калькулятор, буфер обмена и команды.",
+        "Application search, calculator, clipboard and commands."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "Launcher",
+      "binaries": [
+        "kiroshi-calc",
+        "kiroshi-clip-entry"
+      ],
+      "shared": [
+        "SettingsIndex.js"
+      ],
+      "copies": {},
+      "packages": [
+        "wl-clipboard",
+        "wtype",
+        "xdg-utils"
+      ],
+      "revision": "8f7b98541f2a1b0bb1e0180936cff365a66bf34c"
+    },
+    {
+      "api": 1,
+      "id": "notifications",
+      "title": [
+        "Уведомления",
+        "Notifications"
+      ],
+      "summary": [
+        "Всплывающие сообщения, история, правила и режим тишины.",
+        "Popups, history, rules and do not disturb."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "Toasts",
+      "binaries": [],
+      "shared": [],
+      "copies": {},
+      "packages": [
+        "libnotify"
+      ],
+      "revision": "d6c495a366789aaf081af507fa9f94a02449e964"
+    },
+    {
+      "api": 1,
+      "id": "wallpapers",
+      "title": [
+        "Обои и палитры",
+        "Wallpapers and palettes"
+      ],
+      "summary": [
+        "Обои, фильтры, палитры и ASCII. Для меню выбора нужны панели.",
+        "Wallpapers, filters, palettes and ASCII. Add Panels for the picker."
+      ],
+      "requires": [
+        "core"
+      ],
+      "entry": "WallpaperModule",
+      "binaries": [
+        "kiroshi-palette",
+        "kiroshi-wallpaper-list"
+      ],
+      "shared": [
+        "WallpaperPreview.qml"
+      ],
+      "copies": {},
+      "packages": [
+        "python-pillow",
+        "imagemagick",
+        "swaybg",
+        "xorg-xrdb",
+        "python-pip"
+      ],
+      "revision": "afc848de2c919f07f5ff44767979b810c843324b"
+    },
+    {
+      "api": 1,
+      "id": "lighting",
+      "title": [
+        "Подсветка клавиатур",
+        "Keyboard lighting"
+      ],
+      "summary": [
+        "Синхронизация RGB с палитрой, экраном или обоями.",
+        "Sync keyboard lighting with a palette, display or wallpaper."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "LightingModule",
+      "binaries": [],
+      "shared": [],
+      "copies": {},
+      "packages": [
+        "openrgb",
+        "grim",
+        "python-pillow"
+      ],
+      "revision": "bed62ae6cfdbccb79f6c1e212cbfa904fbccbf46"
+    },
+    {
+      "api": 1,
+      "id": "captions",
+      "title": [
+        "Субтитры",
+        "Live captions"
+      ],
+      "summary": [
+        "Локальные субтитры и перевод потока приложения. Модели отдельно.",
+        "Local transcription and translation for an app. Models are optional downloads."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "CaptionsModule",
+      "binaries": [],
+      "shared": [],
+      "copies": {},
+      "packages": [
+        "pipewire-audio",
+        "uv"
+      ],
+      "revision": "5723d4a3bbef861e1083cc1d358571cbe1f866d0"
+    },
+    {
+      "api": 1,
+      "id": "tools",
+      "title": [
+        "Инструменты",
+        "Tools"
+      ],
+      "summary": [
+        "Снимки, выбор цвета, обзор окон и правила приложений.",
+        "Screenshots, color picker, window overview and app rules."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "ToolWindows",
+      "binaries": [],
+      "shared": [
+        "FrameMark.qml"
+      ],
+      "copies": {},
+      "packages": [
+        "grim",
+        "slurp",
+        "wl-clipboard",
+        "wtype",
+        "tesseract",
+        "tesseract-data-eng",
+        "tesseract-data-rus",
+        "zbar"
+      ],
+      "revision": "19a37d31a1301127b9cbff7f76be2704f9af67bc"
+    },
+    {
+      "api": 1,
+      "id": "osd",
+      "title": [
+        "Экранные индикаторы",
+        "On-screen indicators"
+      ],
+      "summary": [
+        "ASCII-индикаторы громкости, яркости и приветствие при входе.",
+        "ASCII volume and brightness indicators and login welcome."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "OsdModule",
+      "binaries": [],
+      "shared": [],
+      "copies": {},
+      "packages": [],
+      "revision": "cc673dddbf4c934faaac774887a61751365ca66e"
+    },
+    {
+      "api": 1,
+      "id": "lock",
+      "title": [
+        "Блокировка и заставки",
+        "Lock screen and savers"
+      ],
+      "summary": [
+        "Блокировка, анимации и сон при закрытии крышки.",
+        "Session lock, animated screensavers and lid sleep."
+      ],
+      "requires": [
+        "services"
+      ],
+      "entry": "LidSleep",
+      "binaries": [],
+      "shared": [],
+      "copies": {
+        "kiroshi-lock/kiroshi-layout": "kiroshi-layout",
+        "kiroshi-lock/WidgetPrefs.qml": "WidgetPrefs.qml",
+        "kiroshi-lock/KbLayout.qml": "KbLayout.qml",
+        "kiroshi-lock/WallpaperFrame.qml": "WallpaperFrame.qml",
+        "kiroshi-lock/WalPalette.qml": "WalPalette.qml",
+        "kiroshi-lock/ModuleSet.js": "ModuleSet.js"
+      },
+      "packages": [
+        "hyprlock",
+        "swayidle"
+      ],
+      "revision": "056fdbb7063cbb9d1913ec2492d8086fe701bda8"
+    },
+    {
+      "api": 1,
+      "id": "services",
+      "title": [
+        "Службы сеанса",
+        "Session services"
+      ],
+      "summary": [
+        "Общие данные о системе, звуке, сети и демонстрации экрана.",
+        "Shared system, audio, network and screen sharing data."
+      ],
+      "requires": [
+        "core"
+      ],
+      "entry": "SessionServices",
+      "binaries": [
+        "kiroshi-audio",
+        "kiroshi-layout",
+        "kiroshi-tags",
+        "kiroshi-telemetry"
+      ],
+      "shared": [
+        "MouseCharge.qml",
+        "vxe.py"
+      ],
+      "copies": {},
+      "packages": [
+        "json-c",
+        "libpulse",
+        "pipewire-pulse",
+        "wireplumber",
+        "networkmanager",
+        "bluez-utils",
+        "brightnessctl",
+        "pacman-contrib",
+        "iputils",
+        "cava"
+      ],
+      "revision": "06942e983ad394318dc9374050ad1d23b6855cd8"
+    },
+    {
+      "api": 1,
+      "id": "core",
+      "title": [
+        "Основа",
+        "Core"
+      ],
+      "summary": [
+        "Общие настройки, тема, команды Quickshell. Без окон и фонового опроса.",
+        "Settings, theme and Quickshell IPC. No windows or background polling."
+      ],
+      "requires": [],
+      "entry": "SessionActions",
+      "binaries": [],
+      "shared": [
+        "WidgetPrefs.qml",
+        "WalPalette.qml",
+        "PanelCatalog.js",
+        "PanelEntrance.qml",
+        "AsciiReveal.qml",
+        "AsciiArt.js",
+        "AsciiCanvas.qml"
+      ],
+      "copies": {},
+      "packages": [
+        "quickshell"
+      ],
+      "revision": "34095cee422240337aa639da1c4e03ea634985d5"
+    }
+  ]
+}

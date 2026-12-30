@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Maintain independent local checkouts. Publishing is opt-in and never forced."""
+import argparse
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import catalog as release
+
+ROOT = Path(__file__).resolve().parents[1]
+REPOS = release.ORDER + ["session", "greeter", "control"]
+
+
+def call(*cmd, cwd=None, display=False):
+    cmd = list(map(str, cmd))
+    if display:
+        print(shlex.join(cmd), flush=True)
+    subprocess.run(cmd, cwd=cwd, check=True)
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", repo, *args], text=True).strip()
+
+
+def local():
+    repos = [ROOT.parent / ("revelation-" + key) for key in REPOS]
+    for repo in repos:
+        if (repo.is_symlink() or not (repo / ".git").exists()
+                or Path(git(repo, "rev-parse", "--show-toplevel")).resolve() != repo):
+            raise ValueError(f"Missing checkout {repo}")
+        if git(repo, "branch", "--show-current") != "main":
+            raise ValueError(f"Expected local main in {repo}")
+    return repos
+
+
+def check(repos):
+    for repo in repos:
+        if git(repo, "status", "--porcelain"):
+            raise ValueError(f"Uncommitted changes in {repo}")
+        call("git", "-C", repo, "fsck", "--no-dangling", "--no-progress")
+        print(f"{repo.name:<28} {git(repo, 'rev-parse', '--short', 'HEAD')}")
+    call(sys.executable, "-B", ROOT / "tools/catalog.py", "--check")
+
+
+def commit(repos, message):
+    for repo in repos:
+        # Commit the release pins last. The original monorepo is never selected.
+        if repo == ROOT:
+            call(sys.executable, "-B", ROOT / "tools/catalog.py")
+        if git(repo, "status", "--porcelain"):
+            call("git", "-C", repo, "add", "--all")
+            call("git", "-C", repo, "diff", "--cached", "--check")
+            call("git", "-C", repo, "commit", "-m", message)
+        else:
+            print(f"{repo.name} clean")
+
+
+def test(repos):
+    """Run the same tests from each checkout that can be run independently."""
+    for repo in repos:
+        print(f"Testing {repo.name}", flush=True)
+        if repo == ROOT:
+            call("make", "test", cwd=repo)
+            continue
+        if (repo / "Cargo.toml").is_file():
+            call("cargo", "test", "--offline", "--locked", "--all-targets", cwd=repo)
+        if any((repo / "tests").glob("test_*.py")):
+            call(sys.executable, "-IB", "-m", "unittest", "discover", "-s", "tests", cwd=repo)
+        if any((repo / "tests").glob("tst_*.qml")):
+            call("/usr/lib/qt6/bin/qmltestrunner", "-input", "tests", "-platform", "offscreen", cwd=repo)
+
+
+def publication(repos, owner, visibility):
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]{0,38}", owner):
+        raise ValueError("Invalid GitHub owner")
+    plan = []
+    for repo in repos:
+        name = f"{owner}/{repo.name}"
+        if "origin" in git(repo, "remote").splitlines():
+            urls = git(repo, "remote", "get-url", "--push", "--all", "origin").splitlines()
+            accepted = [f"{prefix}{name}{suffix}" for prefix in ("https://github.com/", "git@github.com:")
+                        for suffix in (".git", "")]
+            if len(urls) != 1 or urls[0] not in accepted:
+                raise ValueError(f"Unexpected remote for {repo.name}")
+            plan.append((name, ["git", "-C", str(repo), "push", "--set-upstream", "origin", "main"]))
+        else:
+            plan.append((name, ["gh", "repo", "create", name, "--" + visibility,
+                                "--source", str(repo), "--remote", "origin", "--push"]))
+    return plan
+
+
+def publish(repos, args):
+    visibility = "public" if args.public else "private"
+    plan = publication(repos, args.owner, visibility)
+    if not args.execute:
+        for _, cmd in plan:
+            print(shlex.join(cmd))
+        print("Preview only. Add --execute to publish.")
+        return
+    os.environ["GH_HOST"] = "github.com"
+    call("gh", "auth", "status", "--hostname", "github.com", "--active")
+    for name, cmd in plan:
+        if cmd[0] == "git":
+            live = subprocess.check_output(
+                ["gh", "repo", "view", "github.com/" + name, "--json", "visibility", "--jq", ".visibility"],
+                text=True).strip()
+            if live.lower() != visibility:
+                raise ValueError(f"Different visibility on {name}")
+        call(*cmd, display=True)
+
+
+def pack(repos):
+    # Git bundles carry the selected history without .git/config, credentials,
+    # installed desktops, caches, user preferences or the original monorepo.
+    target = ROOT / "target"
+    target.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target) as tmp:
+        work = Path(tmp)
+        source = work / "revelation-local"
+        source.mkdir()
+        for repo in repos:
+            call("git", "-C", repo, "bundle", "create", source / (repo.name + ".bundle"), "main")
+        restore = source / "restore.sh"
+        restore.write_text(
+            '#!/bin/sh\nset -eu\ncd "$(dirname "$(realpath "$0")")"\n'
+            'for file in revelation-*.bundle; do\n'
+            '    name=${file%.bundle}\n'
+            '    [ ! -e "$name" ] || { echo "$name already exists" >&2; exit 1; }\n'
+            'done\n'
+            'for file in revelation-*.bundle; do\n'
+            '    name=${file%.bundle}\n'
+            '    git clone --quiet --branch main "$file" "$name"\n'
+            '    git -C "$name" remote remove origin\n'
+            'done\n'
+            'echo "./revelation-control/install.sh"\n')
+        restore.chmod(0o755)
+        output = target / "revelation-local.tar.gz"
+        with tarfile.open(work / output.name, "w:gz") as archive:
+            archive.add(source, arcname=source.name)
+        (work / output.name).replace(output)
+        print(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("check")
+    sub.add_parser("pack")
+    sub.add_parser("test")
+    record = sub.add_parser("commit")
+    record.add_argument("-m", "--message", required=True)
+    upload = sub.add_parser("publish")
+    upload.add_argument("--owner", required=True)
+    access = upload.add_mutually_exclusive_group(required=True)
+    access.add_argument("--private", action="store_true")
+    access.add_argument("--public", action="store_true")
+    upload.add_argument("--execute", action="store_true")
+    args = parser.parse_args()
+    repos = local()
+    if args.action == "commit":
+        commit(repos, args.message)
+    else:
+        check(repos)
+        if args.action == "test":
+            test(repos)
+        if args.action == "publish":
+            publish(repos, args)
+        if args.action == "pack":
+            pack(repos)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))
