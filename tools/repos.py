@@ -123,26 +123,52 @@ def pack(repos):
     with tempfile.TemporaryDirectory(dir=target) as tmp:
         work = Path(tmp)
         source = work / "revelation-local"
-        source.mkdir()
+        bundles = source / "bundles"
+        bundles.mkdir(parents=True)
+        revisions = {}
         for repo in repos:
-            call("git", "-C", repo, "bundle", "create", source / (repo.name + ".bundle"), "main")
+            call("git", "-C", repo, "bundle", "create", bundles / (repo.name + ".bundle"), "main")
+            revisions[repo.name] = git(repo, "rev-parse", "main")
+        (source / "revisions").write_text("".join(f"{name} {rev}\n" for name, rev in revisions.items()))
         restore = source / "restore.sh"
         restore.write_text(
             '#!/bin/sh\nset -eu\ncd "$(dirname "$(realpath "$0")")"\n'
-            'for file in revelation-*.bundle; do\n'
-            '    name=${file%.bundle}\n'
-            '    [ ! -e "$name" ] || { echo "$name already exists" >&2; exit 1; }\n'
-            'done\n'
-            'for file in revelation-*.bundle; do\n'
-            '    name=${file%.bundle}\n'
-            '    git clone --quiet --branch main "$file" "$name"\n'
+            'while read -r name revision; do\n'
+            '    case "$name" in *[!a-z0-9-]*|"") exit 1 ;; esac\n'
+            '    if [ -e "$name" ] || [ -L "$name" ]; then echo "$name already exists" >&2; exit 1; fi\n'
+            '    ref=$(git bundle list-heads "bundles/$name.bundle" refs/heads/main)\n'
+            '    [ "$ref" = "$revision refs/heads/main" ] || { echo "Invalid $name" >&2; exit 1; }\n'
+            'done < revisions\n'
+            'while read -r name revision; do\n'
+            '    git clone --quiet --branch main "bundles/$name.bundle" "$name" </dev/null\n'
+            '    [ "$(git -C "$name" rev-parse HEAD)" = "$revision" ]\n'
             '    git -C "$name" remote remove origin\n'
-            'done\n'
+            'done < revisions\n'
             'echo "./revelation-control/install.sh"\n')
         restore.chmod(0o755)
+        (source / "README.md").write_text("""# Revelation
+
+Выполни в этой папке
+
+```bash
+./restore.sh
+cd revelation-control
+python3 -IB tools/repos.py check
+./install.sh
+~/.local/bin/revelation-control --section modules
+```
+
+Инструкции находятся в revelation-control/README.md и HANDOFF.md.
+""")
         output = target / "revelation-local.tar.gz"
+
+        def portable(info):
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            return info
+
         with tarfile.open(work / output.name, "w:gz") as archive:
-            archive.add(source, arcname=source.name)
+            archive.add(source, arcname=source.name, filter=portable)
         (work / output.name).replace(output)
         print(output)
 
